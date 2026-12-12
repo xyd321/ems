@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>淘宝处罚记录表</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%233370ff'/%3E%3Cg stroke='white' stroke-width='4' stroke-linecap='round'%3E%3Cline x1='16' y1='22' x2='48' y2='22'/%3E%3Cline x1='16' y1='32' x2='48' y2='32'/%3E%3Cline x1='16' y1='42' x2='36' y2='42'/%3E%3C/g%3E%3C/svg%3E">
+<script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://unpkg.com/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<style>
+  :root{
+    --border:#ebedf0;
+    --text:#1f2329;
+    --text-sub:#646a73;
+    --link:#3370ff;
+    --bg-zebra:#f5f6f7;
+    --header-bg:#fafbfc;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;
+    background:#f2f3f5;
+    color:var(--text);
+    padding:24px;
+    min-width:1100px;
+  }
+  .toolbar{
+    display:flex;align-items:center;gap:12px;
+    background:#fff;border:1px solid var(--border);border-radius:8px 8px 0 0;
+    padding:14px 18px;
+  }
+  .toolbar h1{font-size:16px;font-weight:600;}
+  .toolbar .hint{font-size:12px;color:var(--text-sub);}
+  .toolbar .spacer{flex:1;}
+  .btn{
+    border:1px solid var(--link);background:#fff;color:var(--link);
+    border-radius:6px;padding:7px 16px;font-size:13px;cursor:pointer;
+    transition:all .15s;
+  }
+  .btn:hover{background:var(--link);color:#fff;}
+  .btn.ghost{border-color:#d0d3d6;color:var(--text-sub);background:#fff;}
+  .btn.ghost:hover{background:#f2f3f5;color:var(--text);}
+  .btn:disabled{opacity:.5;cursor:not-allowed;background:#f2f3f5;color:var(--text-sub);border-color:#d0d3d6;}
+
+  .table-wrap{
+    background:#fff;border:1px solid var(--border);border-top:none;
+    overflow-x:auto;
+  }
+  table{
+    width:100%;min-width:1100px;border-collapse:collapse;table-layout:fixed;
+    font-size:13px;
+  }
+  col.c1{width:9%;} col.c2{width:20%;} col.c3{width:9%;}
+  col.c4{width:9%;} col.c5{width:11%;} col.c6{width:6%;}
+  col.c7{width:29%;} col.c8{width:7%;}
+
+  thead th{
+    background:var(--header-bg);
+    color:var(--text);font-weight:600;
+    text-align:left;padding:10px 12px;
+    border-bottom:1px solid var(--border);
+    white-space:nowrap;font-size:12px;
+  }
+  tbody td{
+    padding:10px 12px;
+    border-bottom:1px solid var(--border);
+    vertical-align:top;line-height:1.5;
+    word-break:break-all;font-size:12px;
+  }
+  tbody td:first-child{vertical-align:top;font-size:11px;color:#1f2329;padding-top:10px;}
+  tbody tr{background:#fff;}
+  tbody tr.selected{background:#f2f3f5;}
+
+  td.editable{cursor:text;}
+  td.editable:focus{outline:2px solid rgba(51,112,255,.25);outline-offset:-2px;border-radius:4px;}
+  td.editable:empty::before{content:"双击填写";color:#c9cdd4;}
+
+  td[data-field="order"]{padding-left:8px;padding-right:8px;}
+  .order-cell{display:flex;align-items:center;gap:2px;flex-wrap:nowrap;white-space:nowrap;font-size:11px;}
+  .order-cell .order-label{flex:0 0 auto;color:var(--text-sub);}
+  .order-cell .order-number{flex:0 0 auto;}
+  .doc-icon{flex:0 0 auto;color:var(--link);display:inline-flex;}
+  .doc-icon svg{display:block;}
+
+  .note .order-link{color:var(--link);}
+  td.note{color:var(--text);padding-left:8px;padding-right:8px;font-size:11px;}
+
+  .ops{display:flex;flex-direction:column;gap:4px;}
+  .ops a{
+    color:var(--link);text-decoration:none;font-size:12px;cursor:pointer;width:max-content;
+  }
+  .ops a:hover{text-decoration:underline;}
+  .row-del{
+    border:none;background:none;color:#c9cdd4;cursor:pointer;padding:2px;
+    display:inline-flex;margin-top:2px;align-self:flex-end;
+  }
+  .row-del:hover{color:#f54a45;}
+
+  .pagination{
+    display:flex;align-items:center;justify-content:space-between;
+    background:#fff;border:1px solid var(--border);border-top:none;border-radius:0 0 8px 8px;
+    padding:12px 18px;font-size:13px;color:var(--text-sub);
+  }
+  .pagination .page-info{display:flex;align-items:center;gap:12px;}
+  .pagination .page-info select,
+  .pagination .page-info input{
+    border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:13px;
+    background:#fff;color:var(--text);outline:none;
+  }
+  .pagination .page-info select:focus,
+  .pagination .page-info input:focus{border-color:var(--link);}
+  .pagination .page-btns{display:flex;align-items:center;gap:6px;}
+  .pagination .page-btns button{
+    border:1px solid var(--border);background:#fff;color:var(--text);
+    border-radius:4px;padding:4px 10px;font-size:13px;cursor:pointer;min-width:32px;
+  }
+  .pagination .page-btns button:hover:not(:disabled){border-color:var(--link);color:var(--link);}
+  .pagination .page-btns button.active{background:var(--link);color:#fff;border-color:var(--link);}
+  .pagination .page-btns button:disabled{opacity:.4;cursor:not-allowed;}
+  .pagination .jump{display:flex;align-items:center;gap:6px;}
+  .pagination .jump input{
+    width:50px;border:1px solid var(--border);border-radius:4px;padding:4px 6px;
+    font-size:13px;text-align:center;outline:none;
+  }
+  .pagination .jump input:focus{border-color:var(--link);}
+
+  .toast{
+    position:fixed;left:50%;bottom:40px;transform:translateX(-50%);
+    background:rgba(31,35,41,.9);color:#fff;font-size:13px;
+    padding:10px 18px;border-radius:6px;opacity:0;pointer-events:none;
+    transition:opacity .2s;z-index:99;
+  }
+  .toast.show{opacity:1;}
+
+  .watermark-input{
+    display:flex;align-items:center;gap:6px;
+  }
+  .watermark-input input{
+    border:1px solid var(--border);border-radius:4px;padding:5px 10px;font-size:12px;
+    width:140px;outline:none;background:#fff;color:var(--text);
+  }
+  .watermark-input input:focus{border-color:var(--link);}
+  .watermark-input button{
+    border:1px solid var(--link);background:#fff;color:var(--link);
+    border-radius:4px;padding:5px 12px;font-size:12px;cursor:pointer;
+  }
+  .watermark-input button:hover{background:var(--link);color:#fff;}
+  .watermark-input button.ghost{border-color:#d0d3d6;color:var(--text-sub);}
+  .watermark-input button.ghost:hover{background:#f2f3f5;color:var(--text);border-color:#d0d3d6;}
+
+  #watermarkLayer{
+    position:fixed;top:0;left:0;width:100%;height:100%;
+    pointer-events:none;z-index:9999;display:none;
+  }
+
+  .insert-panel{
+    background:#fff;border:1px solid var(--border);border-radius:8px;
+    padding:12px 16px;margin-bottom:12px;display:flex;align-items:center;
+    flex-wrap:wrap;gap:10px;box-shadow:0 1px 2px rgba(0,0,0,.02);
+  }
+  .insert-panel .ip-title{
+    font-size:13px;font-weight:600;color:var(--text);margin-right:4px;
+    display:flex;align-items:center;gap:6px;
+  }
+  .insert-panel .ip-title::before{
+    content:"";display:inline-block;width:3px;height:14px;background:#3370ff;border-radius:2px;
+  }
+  .insert-panel .field{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-sub);}
+  .insert-panel input[type=text],.insert-panel input[type=number]{
+    border:1px solid var(--border);border-radius:4px;padding:5px 9px;font-size:12px;
+    outline:none;background:#fff;color:var(--text);
+  }
+  .insert-panel input:focus{border-color:var(--link);}
+  .insert-panel .ip-note{font-size:11px;color:var(--text-sub);line-height:1.5;flex-basis:100%;margin-top:-2px;}
+  .insert-panel .file-name{font-size:11px;color:var(--link);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .insert-panel label.chk{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text-sub);cursor:pointer;user-select:none;}
+
+  @media (max-width:760px){
+    body{padding:12px;min-width:0;}
+    .toolbar{flex-wrap:wrap;}
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <h1>处罚记录列表</h1>
+  <span class="hint">双击任意单元格即可编辑内容</span>
+  <span class="spacer"></span>
+  <div class="watermark-input">
+    <input type="text" id="watermarkText" placeholder="输入水印内容">
+    <button type="button" id="wmConfirm">确定</button>
+    <button type="button" id="wmClear" class="ghost">清除</button>
+  </div>
+  <button class="btn ghost" id="screenshotBtn" type="button">一键截图</button>
+  <button class="btn" id="importBtn" type="button">📥 导入报表</button>
+  <button class="btn" id="addRowBtn" type="button">＋ 添加一行</button>
+  <button class="btn ghost" id="clearBtn" type="button">清空全部</button>
+  <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none;">
+</div>
+
+<div class="insert-panel">
+  <div class="ip-title">定位截图插入Excel</div>
+  <div class="field">
+    <span>目标报表</span>
+    <button type="button" class="btn ghost" id="pickTargetBtn" style="padding:5px 12px;font-size:12px;">选择文件</button>
+    <span class="file-name" id="targetFileName">未选择</span>
+    <input type="file" id="targetFileInput" accept=".xlsx" style="display:none;">
+  </div>
+  <div class="field">
+    <span>处罚编号</span>
+    <input type="text" id="targetPenaltyNo" placeholder="单次定位 / 循环起始" style="width:150px;">
+  </div>
+  <div class="field">
+    <span>空白行数</span>
+    <input type="number" id="blankRowCount" value="10" min="1" max="500" style="width:64px;">
+  </div>
+  <button type="button" class="btn" id="insertScreenshotBtn" style="padding:5px 14px;font-size:12px;">单次定位截图插入</button>
+  <div style="height:1px;background:#eef0f3;margin:10px 0;"></div>
+  <button type="button" class="btn" id="batchInsertBtn" style="padding:5px 14px;font-size:12px;background:#ff7a45;border-color:#ff7a45;">循环插入</button>
+  <button type="button" class="btn ghost" id="batchStopBtn" style="padding:5px 12px;font-size:12px;display:none;">停止</button>
+  <span class="file-name" id="batchStatus" style="color:#86909c;"></span>
+  <div class="ip-note">上方「处罚编号」公用：单次=在该编号下方插入一页截图；循环=从该编号起按「每页显示条数」自动分组、翻页截图，逐组插入到报表对应编号下方，完成或点停止后都会导出。</div>
+</div>
+
+<div class="table-wrap">
+  <table id="penaltyTable">
+    <colgroup>
+      <col class="c1"><col class="c2"><col class="c3"><col class="c4">
+      <col class="c5"><col class="c6"><col class="c7"><col class="c8">
+    </colgroup>
+    <thead>
+      <tr>
+        <th>处罚编号</th>
+        <th>违规对象</th>
+        <th>违规类型</th>
+        <th>违规事件</th>
+        <th>处罚时间</th>
+        <th>处罚类型</th>
+        <th>备注</th>
+        <th>操作</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+
+<div class="pagination" id="pagination">
+  <div class="jump">
+    <span>跳至</span>
+    <input type="number" id="jumpPage" min="1" value="1">
+    <span>页</span>
+    <button class="btn ghost" id="jumpBtn" type="button" style="padding:4px 12px;">确定</button>
+  </div>
+  <div class="page-btns" id="pageBtns"></div>
+  <div class="page-info">
+    <span>共 <b id="totalCount" style="color:var(--text)">0</b> 条</span>
+    <span>每页</span>
+    <input type="number" id="pageSize" list="pageSizeList" value="10" min="1" style="width:90px;border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:13px;background:#fff;color:var(--text);outline:none;">
+    <datalist id="pageSizeList">
+      <option value="5"></option>
+      <option value="10"></option>
+      <option value="20"></option>
+      <option value="50"></option>
+      <option value="100"></option>
+    </datalist>
+    <span>条</span>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div id="watermarkLayer"></div>
+
+<script>
+const FIELD_MAP = {
+  "处罚编号": "no",
+  "违规对象": "order",
+  "违规类型": "type",
+  "违规事件": "event",
+  "处罚时间": "time",
+  "处罚类型": "punish",
+  "备注": "note"
+};
+
+const ALT_KEYS = {
+  "no": ["处罚编号", "编号", "单号", "处罚单号"],
+  "order": ["违规对象", "订单号", "订单编号", "订单", "违规订单"],
+  "type": ["违规类型", "类型"],
+  "event": ["违规事件", "事件", "违规内容"],
+  "time": ["处罚时间", "时间", "日期"],
+  "punish": ["处罚类型", "处罚", "处罚方式"],
+  "note": ["备注", "说明", "详情"]
+};
+
+let allData = [];
+let currentPage = 1;
+let pageSize = 10;
+let selectedRecord = null;
+
+const INITIAL_DATA = [
+  {
+    no: "57946860",
+    order: "3935642977399752413",
+    type: "售后退款问题",
+    event: "消费者投诉欺诈发货赔付",
+    time: "2024-06-29 19:36:00",
+    punish: "罚款",
+    note: "保证金扣罚5元，天猫售后赔付（欺诈发货）。赔付主订单号："
+  },
+  {
+    no: "57945066",
+    order: "3942428258955085716",
+    type: "售后退款问题",
+    event: "退货运费",
+    time: "2024-06-29 18:39:00",
+    punish: "罚款",
+    note: "保证金扣罚65元，天猫售后赔付（退货运费）。赔付主订单号："
+  },
+  {
+    no: "57936952",
+    order: "2205872365117731756",
+    type: "物流环节处罚",
+    event: "延时发货/缺货赔付",
+    time: "2024-06-29 15:32:00",
+    punish: "罚款",
+    note: "保证金扣罚5元，天猫售后赔付（延迟发货（缺货））。赔付主订单号："
+  },
+  {
+    no: "57930572",
+    order: "3947312844864007520",
+    type: "物流环节处罚",
+    event: "24h延迟发货",
+    time: "2024-06-29 15:02:00",
+    punish: "罚款",
+    note: "扣罚:5元,大店处罚(24h延迟发货),主订单号",
+    extraOrder: "3947312844864007520",
+    subOrder: "3947312844864007520"
+  }
+];
+
+const tbody = document.getElementById("tbody");
+const docIcon = `<span class="doc-icon" title="订单编号">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+    <polyline points="14 2 14 8 20 8"/>
+  </svg></span>`;
+
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;");
+}
+
+function buildRow(d){
+  const tr = document.createElement("tr");
+  if(d === selectedRecord) tr.classList.add("selected");
+
+  const noteText = String(d.note || "");
+  let noteHtml = esc(noteText);
+  const existingMainOrder = d.extraOrder || d.order;
+  if(existingMainOrder && noteText.includes(String(existingMainOrder))){
+    const mainOrderHtml = esc(existingMainOrder);
+    noteHtml = noteHtml.replace(mainOrderHtml, `<span class="order-link">${mainOrderHtml}</span>`);
+  }
+  if(d.extraOrder){
+    if(!noteText.includes(String(d.extraOrder))){
+      noteHtml += `<span class="order-link">${esc(d.extraOrder)}</span>`;
+    }
+    if(d.subOrder && !noteText.includes(String(d.subOrder))){
+      noteHtml += `,子订单号${esc(d.subOrder)}`;
+    }
+  } else if(d.order && !noteText.includes(String(d.order))){
+    noteHtml += `<span class="order-link">${esc(d.order)}</span>`;
+  }
+  noteHtml = noteHtml.replace(/(主订单号[:：]?)(?=<span class="order-link">)/, "$1<br>");
+
+  tr.innerHTML = `
+    <td class="editable" data-field="no">${esc(d.no)}</td>
+    <td class="editable" data-field="order">
+      <div class="order-cell">
+        <span class="order-label">订单编号：</span>
+        <span class="order-number">${esc(d.order)}</span>
+        ${docIcon}
+      </div>
+    </td>
+    <td class="editable" data-field="type">${esc(d.type)}</td>
+    <td class="editable" data-field="event">${esc(d.event)}</td>
+    <td class="editable" data-field="time">${esc(d.time)}</td>
+    <td class="editable" data-field="punish">${esc(d.punish)}</td>
+    <td class="editable note" data-field="note">${noteHtml}</td>
+    <td class="ops">
+      <a class="op-link" data-action="diagnose">原因诊断</a>
+      <a class="op-link" data-action="detail">违规详情</a>
+      <button class="row-del" type="button" title="删除本行">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"/>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+        </svg>
+      </button>
+    </td>`;
+  return tr;
+}
+
+function getAllDataFromTable() {
+  const rows = tbody.querySelectorAll("tr");
+  const result = [];
+  rows.forEach(tr => {
+    const data = {};
+    tr.querySelectorAll("td.editable").forEach(td => {
+      const field = td.dataset.field;
+      if (field === "order") {
+        const span = td.querySelector(".order-cell span:last-child");
+        data[field] = span ? span.textContent.trim() : td.textContent.trim();
+      } else if (field === "note") {
+        data[field] = td.textContent.trim();
+      } else {
+        data[field] = td.textContent.trim();
+      }
+    });
+    if (data.no || data.order || data.type || data.event) {
+      result.push(data);
+    }
+  });
+  return result;
+}
+
+function renderTable(){
+  tbody.innerHTML = "";
+  allData.forEach(d => tbody.appendChild(buildRow(d)));
+}
+
+function renderPagination(){
+  const total = allData.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  if(currentPage > totalPages) currentPage = totalPages;
+  if(currentPage < 1) currentPage = 1;
+
+  document.getElementById("totalCount").textContent = total;
+  document.getElementById("jumpPage").max = totalPages;
+
+  const startIdx = (currentPage - 1) * pageSize;
+  const endIdx = startIdx + pageSize;
+  const pageData = allData.slice(startIdx, endIdx);
+
+  tbody.innerHTML = "";
+  pageData.forEach(d => tbody.appendChild(buildRow(d)));
+
+  renderPageBtns(totalPages);
+}
+
+function renderPageBtns(totalPages){
+  const container = document.getElementById("pageBtns");
+  container.innerHTML = "";
+
+  const makeBtn = (text, page, opts = {}) => {
+    const btn = document.createElement("button");
+    btn.textContent = text;
+    if(opts.disabled) btn.disabled = true;
+    if(opts.active) btn.classList.add("active");
+    btn.addEventListener("click", () => {
+      currentPage = page;
+      renderPagination();
+    });
+    container.appendChild(btn);
+    return btn;
+  };
+
+  makeBtn("‹", currentPage - 1, { disabled: currentPage <= 1 });
+
+  let start = Math.max(1, currentPage - 2);
+  let end = Math.min(totalPages, start + 4);
+  start = Math.max(1, end - 4);
+
+  if(start > 1){
+    makeBtn("1", 1);
+    if(start > 2){
+      const span = document.createElement("span");
+      span.textContent = "...";
+      span.style.padding = "0 4px";
+      span.style.color = "var(--text-sub)";
+      container.appendChild(span);
+    }
+  }
+
+  for(let i = start; i <= end; i++){
+    makeBtn(String(i), i, { active: i === currentPage });
+  }
+
+  if(end < totalPages){
+    if(end < totalPages - 1){
+      const span = document.createElement("span");
+      span.textContent = "...";
+      span.style.padding = "0 4px";
+      span.style.color = "var(--text-sub)";
+      container.appendChild(span);
+    }
+    makeBtn(String(totalPages), totalPages);
+  }
+
+  makeBtn("›", currentPage + 1, { disabled: currentPage >= totalPages });
+}
+
+function normalizeKey(k){
+  return String(k || "").trim().replace(/\s+/g, "").toLowerCase();
+}
+
+function matchField(key){
+  const nk = normalizeKey(key);
+  for(const [field, aliases] of Object.entries(ALT_KEYS)){
+    for(const alias of aliases){
+      if(normalizeKey(alias) === nk) return field;
+    }
+  }
+  return null;
+}
+
+function pad2(n){
+  return n < 10 ? "0" + n : "" + n;
+}
+
+// 统一把 Excel 日期（Date 对象 / 日期序列号 / 文本）转成 YYYY-MM-DD HH:mm:ss
+function formatDateTime(val){
+  if(val == null || val === "") return "";
+  if(val instanceof Date && !isNaN(val.getTime())){
+    return val.getUTCFullYear() + "-" + pad2(val.getUTCMonth() + 1) + "-" + pad2(val.getUTCDate()) + " " +
+           pad2(val.getUTCHours()) + ":" + pad2(val.getUTCMinutes()) + ":" + pad2(val.getUTCSeconds());
+  }
+  const toStr = d => d.y + "-" + pad2(d.m) + "-" + pad2(d.d) + " " +
+                     pad2(d.H || 0) + ":" + pad2(d.M || 0) + ":" + pad2(Math.floor(d.S || 0));
+  if(typeof val === "number" && val > 59 && val < 100000){
+    const d = XLSX.SSF.parse_date_code(val);
+    if(d) return toStr(d);
+  }
+  const str = String(val).trim();
+  // Excel 日期序列号被存成了文本（如 "46028.4357"）
+  if(/^\d{5}(\.\d+)?$/.test(str)){
+    const d = XLSX.SSF.parse_date_code(parseFloat(str));
+    if(d) return toStr(d);
+  }
+  return str;
+}
+
+function handleImportFile(file){
+  if(typeof XLSX === "undefined"){
+    showToast("表格解析库加载失败，请检查网络后刷新页面（需联网加载 xlsx 库）");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      const data = new Uint8Array(e.target.result);
+      const workbook = XLSX.read(data, { type: "array" });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+
+      if(rows.length === 0){
+        showToast("文件为空");
+        return;
+      }
+
+      const firstRowKeys = Object.keys(rows[0]);
+      const colMap = {};
+      firstRowKeys.forEach(k => {
+        const field = matchField(k);
+        if(field) colMap[k] = field;
+      });
+
+      if(Object.keys(colMap).length === 0){
+        showToast("未识别到匹配的表头，请检查表头是否包含：处罚编号、违规对象、违规类型等");
+        return;
+      }
+
+      const newRecords = rows.map(row => {
+        const record = {};
+        Object.keys(colMap).forEach(srcKey => {
+          const val = row[srcKey];
+          const field = colMap[srcKey];
+          if(field === "time"){
+            record.time = formatDateTime(val);
+          } else {
+            record[field] = val == null ? "" : String(val);
+          }
+        });
+        return record;
+      }).filter(r => r.no || r.order || r.type || r.event);
+
+      if(newRecords.length === 0){
+        showToast("未识别到有效数据");
+        return;
+      }
+
+      const mode = confirm(`识别到 ${newRecords.length} 条数据。\n点击"确定"追加到现有数据，点击"取消"替换所有数据。`);
+      if(mode){
+        allData = allData.concat(newRecords);
+      } else {
+        allData = newRecords;
+      }
+      currentPage = 1;
+      renderPagination();
+      showToast(`成功导入 ${newRecords.length} 条数据`);
+    } catch(err){
+      console.error(err);
+      showToast("文件解析失败：" + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+document.getElementById("importBtn").addEventListener("click", () => {
+  document.getElementById("fileInput").click();
+});
+
+document.getElementById("fileInput").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if(file) handleImportFile(file);
+  e.target.value = "";
+});
+
+function onPageSizeChange(){
+  let val = parseInt(document.getElementById("pageSize").value, 10);
+  if(isNaN(val) || val < 1) val = 10;
+  document.getElementById("pageSize").value = val;
+  pageSize = val;
+  currentPage = 1;
+  renderPagination();
+}
+document.getElementById("pageSize").addEventListener("change", onPageSizeChange);
+document.getElementById("pageSize").addEventListener("keydown", (e) => {
+  if(e.key === "Enter"){ e.preventDefault(); onPageSizeChange(); }
+});
+
+document.getElementById("jumpBtn").addEventListener("click", () => {
+  const input = document.getElementById("jumpPage");
+  const totalPages = Math.max(1, Math.ceil(allData.length / pageSize));
+  let target = parseInt(input.value, 10);
+  if(isNaN(target) || target < 1) target = 1;
+  if(target > totalPages) target = totalPages;
+  currentPage = target;
+  renderPagination();
+});
+
+document.getElementById("jumpPage").addEventListener("keydown", (e) => {
+  if(e.key === "Enter") document.getElementById("jumpBtn").click();
+});
+
+tbody.addEventListener("dblclick", e => {
+  const td = e.target.closest("td.editable");
+  if(!td) return;
+  td.setAttribute("contenteditable","true");
+  td.focus();
+  const range = document.createRange();
+  range.selectNodeContents(td);
+  range.collapse(false);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+});
+
+tbody.addEventListener("blur", e => {
+  const td = e.target.closest("td.editable");
+  if(td) td.removeAttribute("contenteditable");
+}, true);
+
+tbody.addEventListener("click", e => {
+  const del = e.target.closest(".row-del");
+  if(del){
+    const tr = del.closest("tr");
+    const idx = Array.from(tbody.querySelectorAll("tr")).indexOf(tr);
+    const realIdx = (currentPage - 1) * pageSize + idx;
+    if(realIdx >= 0 && realIdx < allData.length){
+      if(allData[realIdx] === selectedRecord) selectedRecord = null;
+      allData.splice(realIdx, 1);
+      renderPagination();
+      showToast("已删除该行");
+    }
+    return;
+  }
+
+  const tr = e.target.closest("tr");
+  if(tr && tbody.contains(tr)){
+    const idx = Array.from(tbody.querySelectorAll("tr")).indexOf(tr);
+    const realIdx = (currentPage - 1) * pageSize + idx;
+    if(realIdx >= 0 && realIdx < allData.length){
+      selectedRecord = allData[realIdx];
+      tbody.querySelectorAll("tr").forEach(r => r.classList.remove("selected"));
+      tr.classList.add("selected");
+    }
+  }
+
+  const link = e.target.closest(".op-link");
+  if(link){
+    showToast(link.dataset.action === "diagnose" ? "演示环境：原因诊断" : "演示环境：违规详情");
+  }
+});
+
+document.getElementById("addRowBtn").addEventListener("click", () => {
+  const empty = { no:"", order:"", type:"", event:"", time:"", punish:"", note:"" };
+  allData.push(empty);
+  const totalPages = Math.ceil(allData.length / pageSize);
+  currentPage = totalPages;
+  renderPagination();
+  const tr = tbody.querySelector("tr:last-child");
+  if(tr) tr.scrollIntoView({block:"nearest"});
+});
+
+document.getElementById("clearBtn").addEventListener("click", () => {
+  if(confirm("确定清空表格内全部数据吗？")){
+    allData = [];
+    currentPage = 1;
+    renderPagination();
+  }
+});
+
+let toastTimer;
+function showToast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1600);
+}
+
+let watermarkText = "";
+
+function createWatermarkCanvas(text){
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  canvas.width = 300;
+  canvas.height = 210;
+  ctx.font = "14px 'Microsoft YaHei','PingFang SC',sans-serif";
+  ctx.fillStyle = "rgba(128,128,128,0.16)";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const positions = [[95,35],[45,95],[345,95]];
+  positions.forEach(([x,y]) => {
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(-Math.PI / 10);
+    ctx.fillText(text.trim(), 0, 0);
+    ctx.restore();
+  });
+  return canvas;
+}
+
+function applyWatermark(text){
+  const layer = document.getElementById("watermarkLayer");
+  if(!text || !text.trim()){
+    watermarkText = "";
+    layer.style.display = "none";
+    layer.style.backgroundImage = "";
+    return;
+  }
+  watermarkText = text.trim();
+  const canvas = createWatermarkCanvas(watermarkText);
+  layer.style.display = "block";
+  layer.style.backgroundImage = `url(${canvas.toDataURL("image/png")})`;
+  layer.style.backgroundRepeat = "repeat";
+  layer.style.backgroundSize = "300px 210px";
+}
+
+document.getElementById("wmConfirm").addEventListener("click", () => {
+  const text = document.getElementById("watermarkText").value;
+  applyWatermark(text);
+  showToast(text ? "水印已生效" : "水印已清除");
+});
+
+document.getElementById("wmClear").addEventListener("click", () => {
+  document.getElementById("watermarkText").value = "";
+  applyWatermark("");
+  showToast("水印已清除");
+});
+
+document.getElementById("watermarkText").addEventListener("keydown", (e) => {
+  if(e.key === "Enter") document.getElementById("wmConfirm").click();
+});
+
+// 截取当前表格（含水印），返回 canvas
+async function captureTableCanvas(){
+  const table = document.getElementById("penaltyTable");
+  const scale = Math.min(window.devicePixelRatio || 1, 2);
+  const canvas = await html2canvas(table, {
+    backgroundColor: "#ffffff",
+    scale: scale,
+    ignoreElements: el => el.classList && el.classList.contains("row-del")
+  });
+  if(watermarkText){
+    const ctx = canvas.getContext("2d");
+    const tile = createWatermarkCanvas(watermarkText);
+    const rect = table.getBoundingClientRect();
+    const ox = ((rect.left % 300) + 300) % 300;
+    const oy = ((rect.top % 210) + 210) % 210;
+    ctx.save();
+    ctx.scale(scale, scale);
+    ctx.fillStyle = ctx.createPattern(tile, "repeat");
+    ctx.translate(-ox, -oy);
+    ctx.fillRect(ox, oy, canvas.width / scale, canvas.height / scale);
+    ctx.restore();
+  }
+  return canvas;
+}
+
+document.getElementById("screenshotBtn").addEventListener("click", async () => {
+  const btn = document.getElementById("screenshotBtn");
+  if(typeof html2canvas === "undefined"){
+    showToast("截图组件加载失败，请检查网络后刷新页面");
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "截图中...";
+  try{
+    const canvas = await captureTableCanvas();
+    const link = document.createElement("a");
+    link.download = `处罚记录-第${currentPage}页.png`;
+    link.href = canvas.toDataURL("image/png");
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    showToast("截图已保存");
+  } catch(err){
+    console.error(err);
+    showToast("截图失败：" + err.message);
+  } finally{
+    btn.disabled = false;
+    btn.textContent = "一键截图";
+  }
+});
+
+// ========== 定位截图插入 Excel ==========
+let targetFile = null;
+
+document.getElementById("pickTargetBtn").addEventListener("click", () => {
+  document.getElementById("targetFileInput").click();
+});
+document.getElementById("targetFileInput").addEventListener("change", (e) => {
+  const f = e.target.files[0];
+  if(f){
+    targetFile = f;
+    document.getElementById("targetFileName").textContent = f.name;
+    document.getElementById("targetFileName").title = f.name;
+  }
+  e.target.value = "";
+});
+
+// 在工作表里找「处罚编号」表头列，再定位该编号所在行（1-based）
+function findPenaltyRowInSheet(ws, penaltyNo){
+  let headerRow = 0, noCol = 0;
+  const maxRow = Math.min(ws.rowCount, 30);
+  for(let r=1; r<=maxRow && !noCol; r++){
+    for(let c=1; c<=ws.columnCount; c++){
+      const txt = String(ws.getCell(r,c).value ?? "").trim();
+      const nk = normalizeKey(txt);
+      if(nk === "处罚编号" || nk === "编号" || nk === "单号" || nk === "处罚单号"){
+        headerRow = r; noCol = c; break;
+      }
+    }
+  }
+  if(!noCol) return { found:false, reason:"报表中未找到「处罚编号」列" };
+  for(let r=headerRow+1; r<=ws.rowCount; r++){
+    const txt = String(ws.getCell(r, noCol).value ?? "").trim();
+    if(txt === penaltyNo) return { found:true, row:r, col:noCol, headerRow };
+  }
+  return { found:false, reason:"报表中未找到处罚编号 " + penaltyNo };
+}
+
+document.getElementById("insertScreenshotBtn").addEventListener("click", async () => {
+  const btn = document.getElementById("insertScreenshotBtn");
+  const penaltyNo = document.getElementById("targetPenaltyNo").value.trim();
+  const blankCount = parseInt(document.getElementById("blankRowCount").value, 10);
+
+  if(!targetFile){ showToast("请先选择目标报表"); return; }
+  if(!penaltyNo){ showToast("请输入处罚编号"); return; }
+  if(!blankCount || blankCount < 1){ showToast("空白行数需为正整数"); return; }
+  if(typeof ExcelJS === "undefined"){ showToast("Excel 组件加载失败，请刷新页面"); return; }
+
+  // 1. 在当前数据中定位该编号所在页码
+  const idx = allData.findIndex(r => String(r.no || "").trim() === penaltyNo);
+  if(idx < 0){ showToast("当前数据中未找到该处罚编号，请先导入报表"); return; }
+  const targetPage = Math.max(1, Math.ceil((idx + 1) / pageSize));
+  currentPage = targetPage;
+  renderPagination();
+  await new Promise(r => setTimeout(r, 80)); // 等表格渲染完成
+
+  btn.disabled = true;
+  btn.textContent = "处理中...";
+  try{
+    // 2. 截当前页（含水印）
+    const canvas = await captureTableCanvas();
+    const dataUrl = canvas.toDataURL("image/png");
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+
+    // 3. 读取目标报表
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await targetFile.arrayBuffer());
+    const ws = wb.worksheets[0];
+
+    const loc = findPenaltyRowInSheet(ws, penaltyNo);
+    if(!loc.found){ showToast(loc.reason); return; }
+    const targetRow = loc.row; // 处罚编号所在行（1-based）
+
+    // 4. 在其下方插入 blankCount 行空白行
+    const blanks = Array.from({ length: blankCount }, () => []);
+    ws.insertRows(targetRow + 1, blanks);
+
+    // 5. 把截图插入到第一个空白行位置
+    const imageId = wb.addImage({ base64: dataUrl.split(",")[1], extension: "png" });
+    let imgW = canvas.width / scale;
+    let imgH = canvas.height / scale;
+    const maxW = 600;
+    if(imgW > maxW){ imgH = imgH * (maxW / imgW); imgW = maxW; }
+    ws.addImage(imageId, {
+      tl: { col: 0, row: targetRow }, // 0-based → 第一个空白行
+      ext: { width: imgW, height: imgH },
+      editAs: "oneCell"
+    });
+
+    // 6. 拉高空白行，让图片完整显示且不挤压后续数据（1pt ≈ 1.333px）
+    const pxPerPt = 4 / 3;
+    const rowH = (imgH / pxPerPt) / blankCount;
+    for(let i=0;i<blankCount;i++){
+      ws.getRow(targetRow + 1 + i).height = rowH;
+    }
+
+    // 7. 导出下载
+    const out = await wb.xlsx.writeBuffer();
+    const blob = new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.download = targetFile.name.replace(/\.xlsx$/i, "") + "_截图已插入.xlsx";
+    a.href = url;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast("已插入：第" + targetPage + "页截图 + " + blankCount + "行空白");
+  } catch(err){
+    console.error(err);
+    showToast("处理失败：" + err.message);
+  } finally{
+    btn.disabled = false;
+    btn.textContent = "单次定位截图插入";
+  }
+});
+
+// ========== 循环插入：从起始编号起按「每页显示条数」分组，全自动翻页截图并逐组插入 ==========
+let batchStop = false;
+
+// 把 canvas 尺寸换算成插入 Excel 的图片宽高（超宽限 600px，等比缩放）
+function fitImageSize(canvas, scale){
+  let imgW = canvas.width / scale;
+  let imgH = canvas.height / scale;
+  const maxW = 600;
+  if(imgW > maxW){ imgH = imgH * (maxW / imgW); imgW = maxW; }
+  return { imgW, imgH };
+}
+
+// 临时把指定记录渲染进表格（用于循环时逐组截图），不改动 currentPage / allData
+function renderBatch(records){
+  tbody.innerHTML = "";
+  records.forEach(d => tbody.appendChild(buildRow(d)));
+}
+
+// 循环截图时渲染一组记录，并同步底部分页的选中状态（虚拟页码，仅用于展示，不影响 allData）
+function showBatchPage(records, pageNum, totalPages){
+  renderBatch(records);
+  currentPage = pageNum;
+  const jump = document.getElementById("jumpPage");
+  jump.value = pageNum;
+  jump.max = totalPages;
+  renderPageBtns(totalPages);
+  // 让当前高亮的页码按钮滚动到可见区域（页码很多时）
+  const active = document.querySelector("#pageBtns button.active");
+  if(active) active.scrollIntoView({ block: "nearest", inline: "center" });
+}
+
+document.getElementById("batchStopBtn").addEventListener("click", () => {
+  batchStop = true;
+  document.getElementById("batchStatus").textContent = "正在停止...";
+});
+
+document.getElementById("batchInsertBtn").addEventListener("click", async () => {
+  const btn = document.getElementById("batchInsertBtn");
+  const stopBtn = document.getElementById("batchStopBtn");
+  const status = document.getElementById("batchStatus");
+  const startNo = document.getElementById("targetPenaltyNo").value.trim();
+  const blankCount = parseInt(document.getElementById("blankRowCount").value, 10);
+
+  if(!targetFile){ showToast("请先选择目标报表"); return; }
+  if(!startNo){ showToast("请输入处罚编号"); return; }
+  if(!blankCount || blankCount < 1){ showToast("空白行数需为正整数"); return; }
+  if(typeof ExcelJS === "undefined"){ showToast("Excel 组件加载失败，请刷新页面"); return; }
+
+  const startIdx = allData.findIndex(r => String(r.no || "").trim() === startNo);
+  if(startIdx < 0){ showToast("当前数据中未找到该处罚编号，请先导入报表"); return; }
+
+  batchStop = false;
+  btn.disabled = true;
+  stopBtn.style.display = "";
+  status.textContent = "准备中...";
+
+  try{
+    // 1. 从起始编号起按 pageSize 分组
+    const remaining = allData.slice(startIdx);
+    const groups = [];
+    for(let i=0;i<remaining.length;i+=pageSize) groups.push(remaining.slice(i, i+pageSize));
+    if(groups.length === 0){ showToast("没有可处理的记录"); return; }
+
+    // 2. 逐组渲染并截图（自动翻页效果，底部分页选中同步跟随）
+    const origPage = currentPage;
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    const jobs = []; // { lastNo, dataUrl, canvas, scale }
+    for(let gi=0; gi<groups.length; gi++){
+      if(batchStop) break;
+      showBatchPage(groups[gi], gi + 1, groups.length);
+      await new Promise(r => setTimeout(r, 60));
+      const canvas = await captureTableCanvas();
+      const dataUrl = canvas.toDataURL("image/png");
+      const last = groups[gi][groups[gi].length - 1];
+      jobs.push({ lastNo: String(last.no || "").trim(), dataUrl, canvas, scale });
+      status.textContent = `截图 ${gi + 1}/${groups.length}`;
+    }
+    currentPage = origPage;
+    renderPagination(); // 恢复正常分页视图
+    if(jobs.length === 0){ status.textContent = "已停止，没有可导出的内容"; showToast("循环已停止，未生成截图"); return; }
+    const wasStopped = batchStop;    // 截图阶段是否点过停止
+    batchStop = false;               // 清空：已截图的内容照常插入导出；只有在插入阶段再次点停止才会中断
+    if(wasStopped){ status.textContent = "已停止，正在导出已截图的内容..."; }
+
+    // 3. 加载目标报表，建立 处罚编号 → 原始行号 映射
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await targetFile.arrayBuffer());
+    const ws = wb.worksheets[0];
+
+    let headerRow = 0, noCol = 0;
+    const maxRow = Math.min(ws.rowCount, 30);
+    for(let r=1; r<=maxRow && !noCol; r++){
+      for(let c=1; c<=ws.columnCount; c++){
+        const nk = normalizeKey(String(ws.getCell(r,c).value ?? "").trim());
+        if(nk === "处罚编号" || nk === "编号" || nk === "单号" || nk === "处罚单号"){ headerRow = r; noCol = c; break; }
+      }
+    }
+    if(!noCol){ showToast("报表中未找到「处罚编号」列"); return; }
+    const rowMap = new Map();
+    for(let r=headerRow+1; r<=ws.rowCount; r++){
+      const txt = String(ws.getCell(r, noCol).value ?? "").trim();
+      if(txt) rowMap.set(txt, r);
+    }
+
+    // 4. 只处理报表里存在的组，按原始行号升序（自上而下插入，偏移量才正确）
+    const insertable = jobs
+      .map(j => ({ ...j, origRow: rowMap.get(j.lastNo) }))
+      .filter(j => j.origRow != null)
+      .sort((a, b) => a.origRow - b.origRow);
+    const skipped = jobs.length - insertable.length;
+    if(insertable.length === 0){ showToast("目标报表中没有匹配的处罚编号"); return; }
+
+    // 5. 先插入所有空白行（记录每组最终的锚点行，最后再统一放图，避免图片锚点位移）
+    let offset = 0;
+    const placed = []; // { anchorRow, imgW, imgH, dataUrl }
+    for(let i=0;i<insertable.length;i++){
+      if(batchStop) break;
+      const job = insertable[i];
+      const targetRow = job.origRow + offset; // 1-based：该组最后一条编号所在行
+      const blanks = Array.from({ length: blankCount }, () => []);
+      ws.insertRows(targetRow + 1, blanks);
+      const { imgW, imgH } = fitImageSize(job.canvas, job.scale);
+      placed.push({ anchorRow: targetRow, imgW, imgH, dataUrl: job.dataUrl }); // 0-based 锚点 = targetRow
+      offset += blankCount;
+      status.textContent = `插入 ${i + 1}/${insertable.length}` + (skipped ? `（跳过 ${skipped}）` : "");
+    }
+
+    // 6. 全部行插入完成后再放置图片（此时行号稳定，图片不会错位）
+    for(const p of placed){
+      const imageId = wb.addImage({ base64: p.dataUrl.split(",")[1], extension: "png" });
+      ws.addImage(imageId, {
+        tl: { col: 0, row: p.anchorRow },
+        ext: { width: p.imgW, height: p.imgH },
+        editAs: "oneCell"
+      });
+      const pxPerPt = 4 / 3;
+      const rowH = (p.imgH / pxPerPt) / blankCount;
+      for(let k=0;k<blankCount;k++){
+        ws.getRow(p.anchorRow + 1 + k).height = rowH;
+      }
+    }
+
+    // 7. 导出下载
+    const out = await wb.xlsx.writeBuffer();
+    const blob = new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.download = targetFile.name.replace(/\.xlsx$/i, "") + "_循环插入.xlsx";
+    a.href = url;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+    const tail = (skipped ? `，跳过 ${skipped} 组（报表无对应编号）` : "");
+    const stopped = wasStopped || batchStop;
+    if(stopped){
+      status.textContent = `已停止并导出：${placed.length} 组截图` + tail;
+      showToast(`已停止，导出 ${placed.length} 组`);
+    } else {
+      status.textContent = `完成：插入 ${placed.length} 组截图` + tail;
+      showToast(`循环插入完成：${placed.length} 组`);
+    }
+  } catch(err){
+    console.error(err);
+    showToast("循环插入失败：" + err.message);
+    status.textContent = "失败：" + err.message;
+  } finally{
+    btn.disabled = false;
+    stopBtn.style.display = "none";
+  }
+});
+
+allData = JSON.parse(JSON.stringify(INITIAL_DATA));
+renderPagination();
+</script>
+</body>
+</html>
