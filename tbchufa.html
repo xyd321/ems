@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>淘宝处罚记录表</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%233370ff'/%3E%3Cg stroke='white' stroke-width='4' stroke-linecap='round'%3E%3Cline x1='16' y1='22' x2='48' y2='22'/%3E%3Cline x1='16' y1='32' x2='48' y2='32'/%3E%3Cline x1='16' y1='42' x2='36' y2='42'/%3E%3C/g%3E%3C/svg%3E">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<style>
+  :root{
+    --border:#ebedf0;
+    --text:#1f2329;
+    --text-sub:#646a73;
+    --link:#3370ff;
+    --bg-zebra:#f5f6f7;
+    --header-bg:#fafbfc;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;
+    background:#f2f3f5;
+    color:var(--text);
+    padding:24px;
+    min-width:1100px;
+  }
+  .toolbar{
+    display:flex;align-items:center;gap:12px;
+    background:#fff;border:1px solid var(--border);border-radius:8px 8px 0 0;
+    padding:14px 18px;
+  }
+  .toolbar h1{font-size:16px;font-weight:600;}
+  .toolbar .hint{font-size:12px;color:var(--text-sub);}
+  .toolbar .spacer{flex:1;}
+  .btn{
+    border:1px solid var(--link);background:#fff;color:var(--link);
+    border-radius:6px;padding:7px 16px;font-size:13px;cursor:pointer;
+    transition:all .15s;
+  }
+  .btn:hover{background:var(--link);color:#fff;}
+  .btn.ghost{border-color:#d0d3d6;color:var(--text-sub);background:#fff;}
+  .btn.ghost:hover{background:#f2f3f5;color:var(--text);}
+  .btn:disabled{opacity:.5;cursor:not-allowed;background:#f2f3f5;color:var(--text-sub);border-color:#d0d3d6;}
+
+  .table-wrap{
+    background:#fff;border:1px solid var(--border);border-top:none;
+    overflow-x:auto;
+  }
+  table{
+    width:100%;min-width:1100px;border-collapse:collapse;table-layout:fixed;
+    font-size:13px;
+  }
+  col.c1{width:9%;} col.c2{width:20%;} col.c3{width:9%;}
+  col.c4{width:9%;} col.c5{width:11%;} col.c6{width:6%;}
+  col.c7{width:29%;} col.c8{width:7%;}
+
+  thead th{
+    background:var(--header-bg);
+    color:var(--text);font-weight:600;
+    text-align:left;padding:10px 12px;
+    border-bottom:1px solid var(--border);
+    white-space:nowrap;font-size:12px;
+  }
+  tbody td{
+    padding:10px 12px;
+    border-bottom:1px solid var(--border);
+    vertical-align:top;line-height:1.5;
+    word-break:break-all;font-size:12px;
+  }
+  tbody td:first-child{vertical-align:top;font-size:11px;color:#1f2329;padding-top:10px;}
+  tbody tr{background:#fff;}
+  tbody tr.selected{background:#f2f3f5;}
+
+  td.editable{cursor:text;}
+  td.editable:focus{outline:2px solid rgba(51,112,255,.25);outline-offset:-2px;border-radius:4px;}
+  td.editable:empty::before{content:"双击填写";color:#c9cdd4;}
+
+  td[data-field="order"]{padding-left:8px;padding-right:8px;}
+  .order-cell{display:flex;align-items:center;gap:2px;flex-wrap:nowrap;white-space:nowrap;font-size:11px;}
+  .order-cell .order-label{flex:0 0 auto;color:var(--text-sub);}
+  .order-cell .order-number{flex:0 0 auto;}
+  .doc-icon{flex:0 0 auto;color:var(--link);display:inline-flex;}
+  .doc-icon svg{display:block;}
+
+  .note .order-link{color:var(--link);}
+  td.note{color:var(--text);padding-left:8px;padding-right:8px;font-size:11px;}
+
+  .ops{display:flex;flex-direction:column;gap:4px;}
+  .ops a{
+    color:var(--link);text-decoration:none;font-size:12px;cursor:pointer;width:max-content;
+  }
+  .ops a:hover{text-decoration:underline;}
+  .row-del{
+    border:none;background:none;color:#c9cdd4;cursor:pointer;padding:2px;
+    display:inline-flex;margin-top:2px;align-self:flex-end;
+  }
+  .row-del:hover{color:#f54a45;}
+
+  .pagination{
+    display:flex;align-items:center;justify-content:space-between;
+    background:#fff;border:1px solid var(--border);border-top:none;border-radius:0 0 8px 8px;
+    padding:12px 18px;font-size:13px;color:var(--text-sub);
+  }
+  .pagination .page-info{display:flex;align-items:center;gap:12px;}
+  .pagination .page-info select,
+  .pagination .page-info input{
+    border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:13px;
+    background:#fff;color:var(--text);outline:none;
+  }
+  .pagination .page-info select:focus,
+  .pagination .page-info input:focus{border-color:var(--link);}
+  .pagination .page-btns{display:flex;align-items:center;gap:6px;}
+  .pagination .page-btns button{
+    border:1px solid var(--border);background:#fff;color:var(--text);
+    border-radius:4px;padding:4px 10px;font-size:13px;cursor:pointer;min-width:32px;
+  }
+  .pagination .page-btns button:hover:not(:disabled){border-color:var(--link);color:var(--link);}
+  .pagination .page-btns button.active{background:var(--link);color:#fff;border-color:var(--link);}
+  .pagination .page-btns button:disabled{opacity:.4;cursor:not-allowed;}
+  .pagination .jump{display:flex;align-items:center;gap:6px;}
+  .pagination .jump input{
+    width:50px;border:1px solid var(--border);border-radius:4px;padding:4px 6px;
+    font-size:13px;text-align:center;outline:none;
+  }
+  .pagination .jump input:focus{border-color:var(--link);}
+
+  .toast{
+    position:fixed;left:50%;bottom:40px;transform:translateX(-50%);
+    background:rgba(31,35,41,.9);color:#fff;font-size:13px;
+    padding:10px 18px;border-radius:6px;opacity:0;pointer-events:none;
+    transition:opacity .2s;z-index:99;
+  }
+  .toast.show{opacity:1;}
+
+  .watermark-input{
+    display:flex;align-items:center;gap:6px;
+  }
+  .watermark-input input{
+    border:1px solid var(--border);border-radius:4px;padding:5px 10px;font-size:12px;
+    width:140px;outline:none;background:#fff;color:var(--text);
+  }
+  .watermark-input input:focus{border-color:var(--link);}
+  .watermark-input button{
+    border:1px solid var(--link);background:#fff;color:var(--link);
+    border-radius:4px;padding:5px 12px;font-size:12px;cursor:pointer;
+  }
+  .watermark-input button:hover{background:var(--link);color:#fff;}
+  .watermark-input button.ghost{border-color:#d0d3d6;color:var(--text-sub);}
+  .watermark-input button.ghost:hover{background:#f2f3f5;color:var(--text);border-color:#d0d3d6;}
+
+  #watermarkLayer{
+    position:fixed;top:0;left:0;width:100%;height:100%;
+    pointer-events:none;z-index:9999;display:none;
+  }
+
+  @media (max-width:760px){
+    body{padding:12px;min-width:0;}
+    .toolbar{flex-wrap:wrap;}
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <h1>处罚记录列表</h1>
+  <span class="hint">双击任意单元格即可编辑内容</span>
+  <span class="spacer"></span>
+  <div class="watermark-input">
+    <input type="text" id="watermarkText" placeholder="输入水印内容">
+    <button type="button" id="wmConfirm">确定</button>
+    <button type="button" id="wmClear" class="ghost">清除</button>
+  </div>
+  <button class="btn ghost" id="screenshotBtn" type="button">一键截图</button>
+  <button class="btn" id="importBtn" type="button">📥 导入报表</button>
+  <button class="btn" id="addRowBtn" type="button">＋ 添加一行</button>
+  <button class="btn ghost" id="clearBtn" type="button">清空全部</button>
+  <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none;">
+</div>
+
+<div class="table-wrap">
+  <table id="penaltyTable">
+    <colgroup>
+      <col class="c1"><col class="c2"><col class="c3"><col class="c4">
+      <col class="c5"><col class="c6"><col class="c7"><col class="c8">
+    </colgroup>
+    <thead>
+      <tr>
+        <th>处罚编号</th>
+        <th>违规对象</th>
+        <th>违规类型</th>
+        <th>违规事件</th>
+        <th>处罚时间</th>
+        <th>处罚类型</th>
+        <th>备注</th>
+        <th>操作</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+
+<div class="pagination" id="pagination">
+  <div class="jump">
+    <span>跳至</span>
+    <input type="number" id="jumpPage" min="1" value="1">
+    <span>页</span>
+    <button class="btn ghost" id="jumpBtn" type="button" style="padding:4px 12px;">确定</button>
+  </div>
+  <div class="page-btns" id="pageBtns"></div>
+  <div class="page-info">
+    <span>共 <b id="totalCount" style="color:var(--text)">0</b> 条</span>
+    <span>每页</span>
+    <input type="number" id="pageSize" list="pageSizeList" value="10" min="1" style="width:90px;border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:13px;background:#fff;color:var(--text);outline:none;">
+    <datalist id="pageSizeList">
+      <option value="5"></option>
+      <option value="10"></option>
+      <option value="20"></option>
+      <option value="50"></option>
+      <option value="100"></option>
+    </datalist>
+    <span>条</span>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div id="watermarkLayer"></div>
+
+<script>
+const FIELD_MAP = {
+  "处罚编号": "no",
+  "违规对象": "order",
+  "违规类型": "type",
+  "违规事件": "event",
+  "处罚时间": "time",
+  "处罚类型": "punish",
+  "备注": "note"
+};
+
+const ALT_KEYS = {
+  "no": ["处罚编号", "编号", "单号", "处罚单号"],
+  "order": ["违规对象", "订单号", "订单编号", "订单", "违规订单"],
+  "type": ["违规类型", "类型"],
+  "event": ["违规事件", "事件", "违规内容"],
+  "time": ["处罚时间", "时间", "日期"],
+  "punish": ["处罚类型", "处罚", "处罚方式"],
+  "note": ["备注", "说明", "详情"]
+};
+
+let allData = [];
+let currentPage = 1;
+let pageSize = 10;
+let selectedRecord = null;
+
+const INITIAL_DATA = [
+  {
+    no: "57946860",
+    order: "3935642977399752413",
+    type: "售后退款问题",
+    event: "消费者投诉欺诈发货赔付",
+    time: "2024-06-29 19:36:00",
+    punish: "罚款",
+    note: "保证金扣罚5元，天猫售后赔付（欺诈发货）。赔付主订单号："
+  },
+  {
+    no: "57945066",
+    order: "3942428258955085716",
+    type: "售后退款问题",
+    event: "退货运费",
+    time: "2024-06-29 18:39:00",
+    punish: "罚款",
+    note: "保证金扣罚65元，天猫售后赔付（退货运费）。赔付主订单号："
+  },
+  {
+    no: "57936952",
+    order: "2205872365117731756",
+    type: "物流环节处罚",
+    event: "延时发货/缺货赔付",
+    time: "2024-06-29 15:32:00",
+    punish: "罚款",
+    note: "保证金扣罚5元，天猫售后赔付（延迟发货（缺货））。赔付主订单号："
+  },
+  {
+    no: "57930572",
+    order: "3947312844864007520",
+    type: "物流环节处罚",
+    event: "24h延迟发货",
+    time: "2024-06-29 15:02:00",
+    punish: "罚款",
+    note: "扣罚:5元,大店处罚(24h延迟发货),主订单号",
+    extraOrder: "3947312844864007520",
+    subOrder: "3947312844864007520"
+  }
+];
+
+const tbody = document.getElementById("tbody");
+const docIcon = `<span class="doc-icon" title="订单编号">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+    <polyline points="14 2 14 8 20 8"/>
+  </svg></span>`;
+
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;");
+}
+
+function buildRow(d){
+  const tr = document.createElement("tr");
+  if(d === selectedRecord) tr.classList.add("selected");
+
+  const noteText = String(d.note || "");
+  let noteHtml = esc(noteText);
+  const existingMainOrder = d.extraOrder || d.order;
+  if(existingMainOrder && noteText.includes(String(existingMainOrder))){
+    const mainOrderHtml = esc(existingMainOrder);
+    noteHtml = noteHtml.replace(mainOrderHtml, `<span class="order-link">${mainOrderHtml}</span>`);
+  }
+  if(d.extraOrder){
+    if(!noteText.includes(String(d.extraOrder))){
+      noteHtml += `<span class="order-link">${esc(d.extraOrder)}</span>`;
+    }
+    if(d.subOrder && !noteText.includes(String(d.subOrder))){
+      noteHtml += `,子订单号${esc(d.subOrder)}`;
+    }
+  } else if(d.order && !noteText.includes(String(d.order))){
+    noteHtml += `<span class="order-link">${esc(d.order)}</span>`;
+  }
+  noteHtml = noteHtml.replace(/(主订单号[:：]?)(?=<span class="order-link">)/, "$1<br>");
+
+  tr.innerHTML = `
+    <td class="editable" data-field="no">${esc(d.no)}</td>
+    <td class="editable" data-field="order">
+      <div class="order-cell">
+        <span class="order-label">订单编号：</span>
+        <span class="order-number">${esc(d.order)}</span>
+        ${docIcon}
+      </div>
+    </td>
+    <td class="editable" data-field="type">${esc(d.type)}</td>
+    <td class="editable" data-field="event">${esc(d.event)}</td>
+    <td class="editable" data-field="time">${esc(d.time)}</td>
+    <td class="editable" data-field="punish">${esc(d.punish)}</td>
+    <td class="editable note" data-field="note">${noteHtml}</td>
+    <td class="ops">
+      <a class="op-link" data-action="diagnose">原因诊断</a>
+      <a class="op-link" data-action="detail">违规详情</a>
+      <button class="row-del" type="button" title="删除本行">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"/>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+        </svg>
+      </button>
+    </td>`;
+  return tr;
+}
+
+function getAllDataFromTable() {
+  const rows = tbody.querySelectorAll("tr");
+  const result = [];
+  rows.forEach(tr => {
+    const data = {};
+    tr.querySelectorAll("td.editable").forEach(td => {
+      const field = td.dataset.field;
+      if (field === "order") {
+        const span = td.querySelector(".order-cell span:last-child");
+        data[field] = span ? span.textContent.trim() : td.textContent.trim();
+      } else if (field === "note") {
+        data[field] = td.textContent.trim();
+      } else {
+        data[field] = td.textContent.trim();
+      }
+    });
+    if (data.no || data.order || data.type || data.event) {
+      result.push(data);
+    }
+  });
+  return result;
+}
+
+function renderTable(){
+  tbody.innerHTML = "";
+  allData.forEach(d => tbody.appendChild(buildRow(d)));
+}
+
+function renderPagination(){
+  const total = allData.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  if(currentPage > totalPages) currentPage = totalPages;
+  if(currentPage < 1) currentPage = 1;
+
+  document.getElementById("totalCount").textContent = total;
+  document.getElementById("jumpPage").max = totalPages;
+
+  const startIdx = (currentPage - 1) * pageSize;
+  const endIdx = startIdx + pageSize;
+  const pageData = allData.slice(startIdx, endIdx);
+
+  tbody.innerHTML = "";
+  pageData.forEach(d => tbody.appendChild(buildRow(d)));
+
+  renderPageBtns(totalPages);
+}
+
+function renderPageBtns(totalPages){
+  const container = document.getElementById("pageBtns");
+  container.innerHTML = "";
+
+  const makeBtn = (text, page, opts = {}) => {
+    const btn = document.createElement("button");
+    btn.textContent = text;
+    if(opts.disabled) btn.disabled = true;
+    if(opts.active) btn.classList.add("active");
+    btn.addEventListener("click", () => {
+      currentPage = page;
+      renderPagination();
+    });
+    container.appendChild(btn);
+    return btn;
+  };
+
+  makeBtn("‹", currentPage - 1, { disabled: currentPage <= 1 });
+
+  let start = Math.max(1, currentPage - 2);
+  let end = Math.min(totalPages, start + 4);
+  start = Math.max(1, end - 4);
+
+  if(start > 1){
+    makeBtn("1", 1);
+    if(start > 2){
+      const span = document.createElement("span");
+      span.textContent = "...";
+      span.style.padding = "0 4px";
+      span.style.color = "var(--text-sub)";
+      container.appendChild(span);
+    }
+  }
+
+  for(let i = start; i <= end; i++){
+    makeBtn(String(i), i, { active: i === currentPage });
+  }
+
+  if(end < totalPages){
+    if(end < totalPages - 1){
+      const span = document.createElement("span");
+      span.textContent = "...";
+      span.style.padding = "0 4px";
+      span.style.color = "var(--text-sub)";
+      container.appendChild(span);
+    }
+    makeBtn(String(totalPages), totalPages);
+  }
+
+  makeBtn("›", currentPage + 1, { disabled: currentPage >= totalPages });
+}
+
+function normalizeKey(k){
+  return String(k || "").trim().replace(/\s+/g, "").toLowerCase();
+}
+
+function matchField(key){
+  const nk = normalizeKey(key);
+  for(const [field, aliases] of Object.entries(ALT_KEYS)){
+    for(const alias of aliases){
+      if(normalizeKey(alias) === nk) return field;
+    }
+  }
+  return null;
+}
+
+function handleImportFile(file){
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      const data = new Uint8Array(e.target.result);
+      const workbook = XLSX.read(data, { type: "array" });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+
+      if(rows.length === 0){
+        showToast("文件为空");
+        return;
+      }
+
+      const firstRowKeys = Object.keys(rows[0]);
+      const colMap = {};
+      firstRowKeys.forEach(k => {
+        const field = matchField(k);
+        if(field) colMap[k] = field;
+      });
+
+      if(Object.keys(colMap).length === 0){
+        showToast("未识别到匹配的表头，请检查表头是否包含：处罚编号、违规对象、违规类型等");
+        return;
+      }
+
+      const newRecords = rows.map(row => {
+        const record = {};
+        Object.keys(colMap).forEach(srcKey => {
+          const val = row[srcKey];
+          record[colMap[srcKey]] = val == null ? "" : String(val);
+        });
+        if(!record.time && row["处罚时间"] instanceof Date){
+          record.time = row["处罚时间"].toISOString().replace("T", " ").substring(0, 19);
+        }
+        return record;
+      }).filter(r => r.no || r.order || r.type || r.event);
+
+      if(newRecords.length === 0){
+        showToast("未识别到有效数据");
+        return;
+      }
+
+      const mode = confirm(`识别到 ${newRecords.length} 条数据。\n点击"确定"追加到现有数据，点击"取消"替换所有数据。`);
+      if(mode){
+        allData = allData.concat(newRecords);
+      } else {
+        allData = newRecords;
+      }
+      currentPage = 1;
+      renderPagination();
+      showToast(`成功导入 ${newRecords.length} 条数据`);
+    } catch(err){
+      console.error(err);
+      showToast("文件解析失败：" + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+document.getElementById("importBtn").addEventListener("click", () => {
+  document.getElementById("fileInput").click();
+});
+
+document.getElementById("fileInput").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if(file) handleImportFile(file);
+  e.target.value = "";
+});
+
+function onPageSizeChange(){
+  let val = parseInt(document.getElementById("pageSize").value, 10);
+  if(isNaN(val) || val < 1) val = 10;
+  document.getElementById("pageSize").value = val;
+  pageSize = val;
+  currentPage = 1;
+  renderPagination();
+}
+document.getElementById("pageSize").addEventListener("change", onPageSizeChange);
+document.getElementById("pageSize").addEventListener("keydown", (e) => {
+  if(e.key === "Enter"){ e.preventDefault(); onPageSizeChange(); }
+});
+
+document.getElementById("jumpBtn").addEventListener("click", () => {
+  const input = document.getElementById("jumpPage");
+  const totalPages = Math.max(1, Math.ceil(allData.length / pageSize));
+  let target = parseInt(input.value, 10);
+  if(isNaN(target) || target < 1) target = 1;
+  if(target > totalPages) target = totalPages;
+  currentPage = target;
+  renderPagination();
+});
+
+document.getElementById("jumpPage").addEventListener("keydown", (e) => {
+  if(e.key === "Enter") document.getElementById("jumpBtn").click();
+});
+
+tbody.addEventListener("dblclick", e => {
+  const td = e.target.closest("td.editable");
+  if(!td) return;
+  td.setAttribute("contenteditable","true");
+  td.focus();
+  const range = document.createRange();
+  range.selectNodeContents(td);
+  range.collapse(false);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+});
+
+tbody.addEventListener("blur", e => {
+  const td = e.target.closest("td.editable");
+  if(td) td.removeAttribute("contenteditable");
+}, true);
+
+tbody.addEventListener("click", e => {
+  const del = e.target.closest(".row-del");
+  if(del){
+    const tr = del.closest("tr");
+    const idx = Array.from(tbody.querySelectorAll("tr")).indexOf(tr);
+    const realIdx = (currentPage - 1) * pageSize + idx;
+    if(realIdx >= 0 && realIdx < allData.length){
+      if(allData[realIdx] === selectedRecord) selectedRecord = null;
+      allData.splice(realIdx, 1);
+      renderPagination();
+      showToast("已删除该行");
+    }
+    return;
+  }
+
+  const tr = e.target.closest("tr");
+  if(tr && tbody.contains(tr)){
+    const idx = Array.from(tbody.querySelectorAll("tr")).indexOf(tr);
+    const realIdx = (currentPage - 1) * pageSize + idx;
+    if(realIdx >= 0 && realIdx < allData.length){
+      selectedRecord = allData[realIdx];
+      tbody.querySelectorAll("tr").forEach(r => r.classList.remove("selected"));
+      tr.classList.add("selected");
+    }
+  }
+
+  const link = e.target.closest(".op-link");
+  if(link){
+    showToast(link.dataset.action === "diagnose" ? "演示环境：原因诊断" : "演示环境：违规详情");
+  }
+});
+
+document.getElementById("addRowBtn").addEventListener("click", () => {
+  const empty = { no:"", order:"", type:"", event:"", time:"", punish:"", note:"" };
+  allData.push(empty);
+  const totalPages = Math.ceil(allData.length / pageSize);
+  currentPage = totalPages;
+  renderPagination();
+  const tr = tbody.querySelector("tr:last-child");
+  if(tr) tr.scrollIntoView({block:"nearest"});
+});
+
+document.getElementById("clearBtn").addEventListener("click", () => {
+  if(confirm("确定清空表格内全部数据吗？")){
+    allData = [];
+    currentPage = 1;
+    renderPagination();
+  }
+});
+
+let toastTimer;
+function showToast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1600);
+}
+
+function applyWatermark(text){
+  const layer = document.getElementById("watermarkLayer");
+  if(!text || !text.trim()){
+    layer.style.display = "none";
+    layer.style.backgroundImage = "";
+    return;
+  }
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  canvas.width = 300;
+  canvas.height = 210;
+  ctx.font = "14px 'Microsoft YaHei','PingFang SC',sans-serif";
+  ctx.fillStyle = "rgba(128,128,128,0.16)";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const positions = [[95,35],[45,95],[345,95]];
+  positions.forEach(([x,y]) => {
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(-Math.PI / 10);
+    ctx.fillText(text.trim(), 0, 0);
+    ctx.restore();
+  });
+  layer.style.display = "block";
+  layer.style.backgroundImage = `url(${canvas.toDataURL("image/png")})`;
+  layer.style.backgroundRepeat = "repeat";
+  layer.style.backgroundSize = "300px 210px";
+}
+
+document.getElementById("wmConfirm").addEventListener("click", () => {
+  const text = document.getElementById("watermarkText").value;
+  applyWatermark(text);
+  showToast(text ? "水印已生效" : "水印已清除");
+});
+
+document.getElementById("wmClear").addEventListener("click", () => {
+  document.getElementById("watermarkText").value = "";
+  applyWatermark("");
+  showToast("水印已清除");
+});
+
+document.getElementById("watermarkText").addEventListener("keydown", (e) => {
+  if(e.key === "Enter") document.getElementById("wmConfirm").click();
+});
+
+document.getElementById("screenshotBtn").addEventListener("click", async () => {
+  const btn = document.getElementById("screenshotBtn");
+  if(typeof html2canvas === "undefined"){
+    showToast("截图组件加载失败，请检查网络后刷新页面");
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "截图中...";
+  try{
+    const canvas = await html2canvas(document.getElementById("penaltyTable"), {
+      backgroundColor: "#ffffff",
+      scale: Math.min(window.devicePixelRatio || 1, 2),
+      ignoreElements: el => el.classList && el.classList.contains("row-del")
+    });
+    const link = document.createElement("a");
+    link.download = `处罚记录-第${currentPage}页.png`;
+    link.href = canvas.toDataURL("image/png");
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    showToast("截图已保存");
+  } catch(err){
+    console.error(err);
+    showToast("截图失败：" + err.message);
+  } finally{
+    btn.disabled = false;
+    btn.textContent = "一键截图";
+  }
+});
+
+allData = JSON.parse(JSON.stringify(INITIAL_DATA));
+renderPagination();
+</script>
+</body>
+</html>
