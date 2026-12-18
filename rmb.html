@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>人民币大小写转换</title>
+<style>
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:system-ui, sans-serif;
+}
+body{
+  background:#f7f8fa;
+  padding:20px;
+}
+.container{
+  max-width:820px;
+  margin:0 auto;
+}
+h2{
+  font-size:18px;
+  color:#333;
+  margin-bottom:12px;
+}
+.card{
+  background:#fff;
+  border:1px solid #e5e7eb;
+  border-radius:8px;
+  padding:16px;
+}
+.label{
+  font-size:13px;
+  color:#666;
+  margin-bottom:6px;
+}
+.text-box{
+  width:100%;
+  height:88px;
+  border:1px solid #e5e7eb;
+  border-radius:8px;
+  padding:10px 12px;
+  font-size:15px;
+  resize:vertical;
+  outline:none;
+  background:#fff;
+  color:#333;
+  line-height:1.6;
+}
+.text-box:focus{
+  border-color:#667eea;
+}
+.btn-group{
+  display:flex;
+  gap:10px;
+  margin:12px 0;
+  flex-wrap:wrap;
+}
+button{
+  padding:8px 16px;
+  border:none;
+  border-radius:6px;
+  background:#667eea;
+  color:#fff;
+  cursor:pointer;
+  font-size:14px;
+  transition:opacity 0.2s;
+}
+button:hover{
+  opacity:0.9;
+}
+button:active{
+  transform:scale(0.98);
+}
+.btn-clear{
+  background:#999;
+}
+.btn-ghost{
+  background:#fff;
+  color:#667eea;
+  border:1px solid #c7cdf5;
+}
+.result-box{
+  background:#fbfbfe;
+  border:1px solid #e5e7eb;
+  border-radius:8px;
+  padding:12px;
+  min-height:64px;
+  font-size:16px;
+  line-height:1.7;
+  color:#1f2340;
+  word-break:break-all;
+  cursor:text;
+}
+.result-box.empty{
+  color:#a0a4b8;
+}
+.info{
+  font-size:13px;
+  color:#888;
+  margin-top:10px;
+  line-height:1.7;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h2>人民币大小写转换</h2>
+  <div class="card">
+    <div class="label">输入金额（小写或大写均可）</div>
+    <textarea class="text-box" id="amount" placeholder="小写示例：1234.56&#10;大写示例：壹仟贰佰叁拾肆元伍角陆分"></textarea>
+    <div class="btn-group">
+      <button onclick="toUpper()">小写转大写</button>
+      <button onclick="toLower()">大写转小写</button>
+      <button class="btn-ghost" onclick="copyResult()">一键复制</button>
+      <button class="btn-clear" onclick="clearAll()">清空</button>
+    </div>
+    <div class="label">转换结果</div>
+    <div class="result-box empty" id="result">—</div>
+    <div class="info">
+      支持 0 ~ 9999 亿元；自动处理「零」的读法（如 10010 → 壹万零壹拾元整、0.05 → 零伍分）；大写转小写支持「元/圆、角、分、整」写法。
+    </div>
+  </div>
+</div>
+<script>
+const CN_DIGITS = "零壹贰叁肆伍陆柒捌玖";
+const CN_UNITS = ["", "拾", "佰", "仟"];
+const CN_SECTIONS = ["", "万", "亿", "万亿"];
+
+/* ============ 小写 → 大写 ============ */
+function sectionToChinese(sec){
+  let str = "", zero = false;
+  for(let i = 0; i < sec.length; i++){
+    const d = +sec[i];
+    if(d === 0){ zero = true; continue; }
+    if(zero && str) str += "零";
+    zero = false;
+    str += CN_DIGITS[d] + CN_UNITS[sec.length - 1 - i];
+  }
+  return str;
+}
+
+function intToChinese(intStr){
+  intStr = String(intStr).replace(/^0+/, "");
+  if(!intStr) return "零";
+  intStr = intStr.padStart(Math.ceil(intStr.length / 4) * 4, "0");
+  const sections = [];
+  for(let i = 0; i < intStr.length; i += 4) sections.push(intStr.slice(i, i + 4));
+  let out = "";
+  sections.forEach((sec, i) => {
+    const unit = CN_SECTIONS[sections.length - 1 - i] || "";
+    if(+sec === 0){
+      if(out && !out.endsWith("零")) out += "零";
+      return;
+    }
+    if(sec[0] === "0" && out && !out.endsWith("零")) out += "零";
+    out += sectionToChinese(sec) + unit;
+  });
+  return out.replace(/零+$/, "") || "零";
+}
+
+function numberToChinese(value){
+  const n = Math.abs(Number(value));
+  if(isNaN(n)) return "";
+  const [intPart, decPart] = n.toFixed(2).split(".");
+  const isZeroInt = /^0+$/.test(intPart);
+  const jiao = +decPart[0];
+  const fen = +decPart[1];
+  let out = "";
+
+  if(jiao === 0 && fen === 0){
+    out = isZeroInt ? "零元整" : intToChinese(intPart) + "元整";
+  } else {
+    out = isZeroInt ? "" : intToChinese(intPart) + "元";
+    if(jiao === 0){
+      out += "零" + CN_DIGITS[fen] + "分";
+    } else {
+      out += CN_DIGITS[jiao] + "角";
+      if(fen > 0) out += CN_DIGITS[fen] + "分";
+    }
+  }
+  return (Number(value) < 0 ? "负" : "") + out;
+}
+
+function toUpper(){
+  const raw = document.getElementById("amount").value.trim();
+  if(!raw){ setResult("请先输入金额", true); return; }
+  const cleaned = raw.replace(/[,，\s￥¥元整]/g, "");
+  if(!/^-?\d+(\.\d+)?$/.test(cleaned)){
+    setResult("小写金额格式不正确，请输入数字，例如 1234.56", true);
+    return;
+  }
+  const intLen = cleaned.replace(/^-/, "").split(".")[0].replace(/^0+/, "").length;
+  if(intLen > 12){
+    setResult("金额过大，暂只支持 9999 亿元以内", true);
+    return;
+  }
+  lastResult = numberToChinese(cleaned);
+  setResult(lastResult, false);
+}
+
+/* ============ 大写 → 小写 ============ */
+const CN_DIGIT_MAP = { "零":0, "壹":1, "贰":2, "叁":3, "肆":4, "伍":5, "陆":6, "柒":7, "捌":8, "玖":9, "两":2 };
+const CN_UNIT_MAP = { "拾":10, "佰":100, "仟":1000 };
+const CN_SECTION_MAP = { "万":1e4, "亿":1e8 };
+
+function parseChineseInt(str){
+  if(!str) return 0;
+  let total = 0, section = 0, digit = 0, hasAny = false;
+  for(const ch of str){
+    if(CN_DIGIT_MAP[ch] !== undefined){
+      digit = CN_DIGIT_MAP[ch];
+      hasAny = true;
+    } else if(CN_UNIT_MAP[ch]){
+      section += (digit || 1) * CN_UNIT_MAP[ch];
+      digit = 0;
+      hasAny = true;
+    } else if(CN_SECTION_MAP[ch]){
+      section += digit;
+      digit = 0;
+      if(ch === "亿"){
+        total += section * 1e8;
+      } else {
+        total += section * 1e4;
+      }
+      section = 0;
+      hasAny = true;
+    } else if(ch === "零"){
+      hasAny = true;
+    } else {
+      return null;
+    }
+  }
+  return hasAny ? total + section + digit : null;
+}
+
+function chineseToNumber(text){
+  let s = String(text).replace(/[,，\s]/g, "").replace(/圆/g, "元");
+  if(!s) return null;
+  let neg = false;
+  if(s.startsWith("负")){ neg = true; s = s.slice(1); }
+  s = s.replace(/整$/, "");
+
+  let intStr = s, decStr = "";
+  const yuanIdx = s.indexOf("元");
+  if(yuanIdx >= 0){
+    intStr = s.slice(0, yuanIdx);
+    decStr = s.slice(yuanIdx + 1);
+  } else if(/[角分]/.test(s)){
+    intStr = "";
+    decStr = s;
+  }
+
+  const intVal = parseChineseInt(intStr);
+  if(intVal === null) return null;
+
+  let jiao = 0, fen = 0;
+  if(decStr){
+    if(/[^零壹贰叁肆伍陆柒捌玖两角分]/.test(decStr)) return null;
+    const jm = decStr.match(/([零壹贰叁肆伍陆柒捌玖两])?角/);
+    const fm = decStr.match(/([零壹贰叁肆伍陆柒捌玖两])?分/);
+    if(jm) jiao = jm[1] ? CN_DIGIT_MAP[jm[1]] : 0;
+    if(fm) fen = fm[1] ? CN_DIGIT_MAP[fm[1]] : 0;
+  }
+
+  const value = intVal + jiao / 10 + fen / 100;
+  return (neg ? "-" : "") + value.toFixed(2);
+}
+
+function toLower(){
+  const raw = document.getElementById("amount").value.trim();
+  if(!raw){ setResult("请先输入金额", true); return; }
+  const val = chineseToNumber(raw);
+  if(val === null){
+    setResult("大写金额格式不正确，例如：壹仟贰佰叁拾肆元伍角陆分", true);
+    return;
+  }
+  lastResult = val;
+  setResult(val, false);
+}
+
+/* ============ 通用 ============ */
+let lastResult = "";
+
+function setResult(text, isEmpty){
+  const box = document.getElementById("result");
+  box.textContent = text;
+  box.classList.toggle("empty", !!isEmpty);
+  if(isEmpty) lastResult = "";
+}
+
+function copyResult(){
+  if(!lastResult){ setResult("暂无可复制的结果", true); return; }
+  const done = () => alert("复制成功：" + lastResult);
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(lastResult).then(done).catch(() => fallbackCopy(lastResult, done));
+  } else {
+    fallbackCopy(lastResult, done);
+  }
+}
+
+function fallbackCopy(text, done){
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  try{ document.execCommand("copy"); done(); }catch(e){ alert("复制失败，请手动选中复制"); }
+  document.body.removeChild(ta);
+}
+
+function clearAll(){
+  document.getElementById("amount").value = "";
+  setResult("—", true);
+  document.getElementById("amount").focus();
+}
+
+document.getElementById("amount").addEventListener("keydown", e => {
+  if(e.key === "Enter" && (e.ctrlKey || e.metaKey)){ e.preventDefault(); toUpper(); }
+});
+
+document.getElementById("amount").focus();
+</script>
+</body>
+</html>

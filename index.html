@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>快递业务管理系统</title>
+<style>
+*{
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: system-ui, sans-serif;
+}
+body{
+  height: 100vh;
+  overflow: hidden;
+  background: #f7f8fa;
+}
+
+/* 顶部菜单按钮 */
+.menu-toggle{
+  position: fixed;
+  top: 6px;
+  left: 6px;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  cursor: pointer;
+  z-index: 100;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  transition: all 0.2s;
+}
+.menu-toggle:active{
+  transform: scale(0.96);
+}
+
+/* 侧边导航栏 - 美化版 */
+.sidebar{
+  width: 240px;
+  background: #ffffff;
+  border-right: 1px solid #e5e7eb;
+  height: 100vh;
+  position: fixed;
+  left: 0;
+  top: 0;
+  padding: 46px 14px 20px;
+  overflow-y: auto;
+  transform: translateX(-100%);
+  transition: transform 0.28s ease;
+  z-index: 99;
+  box-shadow: 2px 0 10px rgba(0,0,0,0.04);
+}
+.sidebar.show{
+  transform: translateX(0);
+}
+
+/* 标题 */
+.sidebar h3{
+  font-size: 16px;
+  color: #1d2129;
+  margin-bottom: 18px;
+  padding-left: 6px;
+  font-weight: 600;
+}
+
+/* 主菜单 */
+.menu-item{
+  display: block;
+  padding: 11px 12px;
+  color: #333;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: background 0.2s;
+  margin-bottom: 2px;
+}
+.menu-item:hover{
+  background: #f3f4f6;
+  color: #1677ff;
+}
+
+/* 子菜单 */
+.submenu{
+  padding-left: 14px;
+  display: none;
+}
+.submenu.show{
+  display: block;
+}
+.submenu a{
+  padding: 9px 12px;
+  font-size: 13px;
+  display: block;
+  color: #4e5969;
+  text-decoration: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.submenu a:hover{
+  background: #f3f4f6;
+  color: #1677ff;
+}
+
+/* 菜单图标与分组 */
+.menu-item, .submenu a{
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+}
+.menu-item .mi, .submenu a .mi{
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+.menu-item .mi-arrow{
+  width: 13px;
+  height: 13px;
+  margin-left: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.45;
+  transition: transform 0.2s ease;
+}
+.menu-item.open .mi-arrow{
+  transform: rotate(90deg);
+}
+.menu-item.group{
+  font-weight: 600;
+  color: #1d2129;
+}
+.menu-item.group:hover{
+  color: #1677ff;
+}
+.submenu a{
+  padding-left: 12px;
+}
+.sidebar .divider{
+  height: 1px;
+  background: #eef0f3;
+  margin: 10px 4px;
+}
+
+/* 内容区域 */
+.main{
+  width: 100%;
+  height: 100vh;
+}
+#contentFrame{
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: #f7f8fa;
+}
+</style>
+</head>
+<body>
+
+<!-- 菜单按钮 -->
+<div class="menu-toggle" onclick="toggleSidebar()">
+☰
+</div>
+
+<!-- 侧边导航 -->
+<div class="sidebar" id="sidebar">
+  <h3>快递业务菜单</h3>
+
+  <div class="menu-item" onclick="loadPage('tbchufa.html')">
+    <svg class="mi" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M8.6 12.6 7 22l5-3 5 3-1.6-9.4"/></svg>
+    <span>淘宝考核模拟</span>
+  </div>
+
+  <div class="menu-item" onclick="loadPage('pddchufa.html')">
+    <svg class="mi" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>
+    <span>多多考核模拟</span>
+  </div>
+
+  <div class="menu-item" onclick="loadPage('rmb.html')">
+    <svg class="mi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 7.5 12 12l3.5-4.5"/><path d="M12 12v5.5"/><path d="M8.5 12.6h7M8.5 15.2h7"/></svg>
+    <span>人民币大小写转换器</span>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="menu-item group" onclick="toggleSub('tools')">
+    <svg class="mi" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M8 8V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v3"/></svg>
+    <span>快递小工具</span>
+    <svg class="mi-arrow" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+  </div>
+  <div class="submenu" id="tools">
+    <a onclick="loadPage('dedupe.html')">
+      <svg class="mi" viewBox="0 0 24 24"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>
+      <span>快递单号去重+净化</span>
+    </a>
+    <a onclick="loadPage('duoduo.html')">
+      <svg class="mi" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 4 3 10 9 10"/></svg>
+      <span>多多退货页面</span>
+    </a>
+    <a onclick="loadPage('barcode.html')">
+      <svg class="mi" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+      <span>快递条码转换(手机版)</span>
+    </a>
+    <a onclick="loadPage('barcode_com.html')">
+      <svg class="mi" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      <span>快递条码转换(电脑plus)</span>
+    </a>
+    <a onclick="loadPage('barcode_scan.html')">
+      <svg class="mi" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+      <span>读取单号</span>
+    </a>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="menu-item" onclick="loadPage('feedback.html')">
+    <svg class="mi" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+    <span>反馈信箱</span>
+  </div>
+</div>
+
+<!-- 内容区 -->
+<div class="main" id="mainArea">
+  <iframe id="contentFrame"></iframe>
+</div>
+
+<script>
+const sidebar = document.getElementById('sidebar');
+const mainArea = document.getElementById('mainArea');
+
+// 开关侧边栏
+function toggleSidebar() {
+  sidebar.classList.toggle('show');
+}
+
+// 展开子菜单
+function toggleSub(id) {
+  const sub = document.getElementById(id);
+  sub.classList.toggle('show');
+  const head = sub.previousElementSibling;
+  if (head) head.classList.toggle('open', sub.classList.contains('show'));
+}
+
+// 加载页面并关闭菜单
+function loadPage(url) {
+  document.getElementById('contentFrame').src = url;
+  sidebar.classList.remove('show');
+}
+
+// 点击内容区自动收起导航
+mainArea.addEventListener('click', () => {
+  sidebar.classList.remove('show');
+});
+
+// 默认打开
+window.onload = () => {
+  loadPage('hello.html');
+};
+</script>
+</body>
+</html>
